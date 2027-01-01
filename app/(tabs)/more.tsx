@@ -1,5 +1,6 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
+import { router } from 'expo-router';
 import { AppHeader } from '@/src/ui/AppHeader';
 import { colors, spacing } from '@/src/ui/theme';
 
@@ -10,10 +11,10 @@ export default function MoreScreen() {
     <ScrollView style={styles.page}>
       <AppHeader title="Plus" subtitle="Gestion et outils" />
       {items.map(item => (
-        <View key={item} style={styles.row}>
+        <Pressable key={item} style={styles.row} onPress={() => router.push({ pathname: '/more/[section]', params: { section: item } })}>
           <Text style={styles.text}>{item}</Text>
           <ChevronRight color={colors.secondary} size={20} />
-        </View>
+        </Pressable>
       ))}
     </ScrollView>
   );

@@ -7,6 +7,7 @@ import { colors, spacing } from '@/src/ui/theme';
 
 export default function Dashboard() {
   const [stats, setStats] = useState({ flocks: 0, living: 0, mortality: 0, expenses: 0, sales: 0 });
+  const [currentFlock, setCurrentFlock] = useState<{ name: string; reference: string; initial_living: number } | null>(null);
 
   useEffect(() => {
     initializeDatabase().then(async () => {
@@ -15,6 +16,10 @@ export default function Dashboard() {
       );
       const expenses = await db.getFirstAsync<{ total: number }>('SELECT COALESCE(SUM(amount_xof),0) AS total FROM expenses');
       const sales = await db.getFirstAsync<{ total: number }>('SELECT COALESCE(SUM(total_xof),0) AS total FROM sales');
+      const activeFlock = await db.getFirstAsync<{ name: string; reference: string; initial_living: number }>(
+        "SELECT name, reference, initial_living FROM flocks WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+      );
+      setCurrentFlock(activeFlock ?? null);
       setStats({
         flocks: result?.flocks ?? 0,
         living: result?.living ?? 0,
@@ -28,6 +33,13 @@ export default function Dashboard() {
   return (
     <ScrollView style={styles.page}>
       <AppHeader title="Gestion Poulailler" subtitle="Vue générale de votre élevage" />
+      {currentFlock && (
+        <View style={styles.current}>
+          <Text style={styles.currentLabel}>Bande en cours</Text>
+          <Text style={styles.currentTitle}>{currentFlock.name}</Text>
+          <Text style={styles.currentMeta}>{currentFlock.reference} · {currentFlock.initial_living} poussins initiaux</Text>
+        </View>
+      )}
       <View style={styles.grid}>
         <StatCard label="Bandes actives" value={String(stats.flocks)} />
         <StatCard label="Poulets vivants" value={String(stats.living)} tint={colors.blue} />
@@ -47,6 +59,10 @@ export default function Dashboard() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.sm },
+  current: { marginHorizontal: spacing.lg, marginBottom: spacing.md, padding: spacing.lg, backgroundColor: colors.forest, borderRadius: 14 },
+  currentLabel: { color: colors.light, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
+  currentTitle: { color: colors.white, fontSize: 20, fontWeight: '800', marginTop: 4 },
+  currentMeta: { color: colors.light, marginTop: 4 },
   notice: { margin: spacing.lg, padding: spacing.lg, backgroundColor: colors.light, borderRadius: 14 },
   noticeTitle: { color: colors.forest, fontWeight: '700', fontSize: 16 },
   noticeText: { color: colors.secondary, marginTop: spacing.sm, lineHeight: 20 },

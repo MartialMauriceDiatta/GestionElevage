@@ -1,5 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Activity } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Pressable } from 'react-native';
 import { AppHeader } from '@/src/ui/AppHeader';
 import { colors, spacing } from '@/src/ui/theme';
 
@@ -15,10 +17,10 @@ export default function OperationsScreen() {
     <ScrollView style={styles.page}>
       <AppHeader title="Opérations" subtitle="Journal quotidien de l'élevage" />
       {operations.map(([title, subtitle]) => (
-        <View key={title} style={styles.card}>
+        <Pressable key={title} style={styles.card} onPress={() => router.push({ pathname: '/operation/[section]', params: { section: title } })}>
           <View style={styles.icon}><Activity color={colors.primary} size={22} /></View>
           <View><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
-        </View>
+        </Pressable>
       ))}
     </ScrollView>
   );

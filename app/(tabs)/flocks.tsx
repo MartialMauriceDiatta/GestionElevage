@@ -88,20 +88,31 @@ export default function FlocksScreen() {
       <AppHeader title="Bandes" subtitle="Créer et consulter les bandes" />
       <View style={styles.form}>
         <Text style={styles.section}>Nouvelle bande</Text>
+        <Text style={styles.label}>Référence unique *</Text>
         <TextInput style={styles.input} placeholder="Référence unique" value={reference} onChangeText={setReference} />
+        <Text style={styles.label}>Nom de la bande *</Text>
         <TextInput style={styles.input} placeholder="Nom de la bande" value={name} onChangeText={setName} />
+        <Text style={styles.label}>Race</Text>
         <TextInput style={styles.input} placeholder="Race" value={fields.breed} onChangeText={v => setFields({ ...fields, breed: v })} />
+        <Text style={styles.label}>Fournisseur</Text>
         <TextInput style={styles.input} placeholder="Fournisseur" value={fields.supplier} onChangeText={v => setFields({ ...fields, supplier: v })} />
         <Text style={styles.label}>Date de commande (AAAA-MM-JJ)</Text>
         <TextInput style={styles.input} value={fields.orderedDate} onChangeText={v => setFields({ ...fields, orderedDate: v })} />
-        <Text style={styles.label}>Date de réception (AAAA-MM-JJ)</Text>
+        <Text style={styles.label}>Date de réception (AAAA-MM-JJ) *</Text>
         <TextInput style={styles.input} value={fields.receivedDate} onChangeText={v => setFields({ ...fields, receivedDate: v })} />
+        <Text style={styles.label}>Quantité commandée *</Text>
         <TextInput style={styles.input} placeholder="Quantité commandée" value={fields.orderedQuantity} onChangeText={v => setFields({ ...fields, orderedQuantity: v })} keyboardType="number-pad" />
+        <Text style={styles.label}>Quantité reçue *</Text>
         <TextInput style={styles.input} placeholder="Quantité reçue" value={fields.receivedQuantity} onChangeText={v => setFields({ ...fields, receivedQuantity: v })} keyboardType="number-pad" />
+        <Text style={styles.label}>Morts à réception</Text>
         <TextInput style={styles.input} placeholder="Morts à réception" value={fields.deathsOnReceipt} onChangeText={v => setFields({ ...fields, deathsOnReceipt: v })} keyboardType="number-pad" />
+        <Text style={styles.label}>Prix d’achat (FCFA)</Text>
         <TextInput style={styles.input} placeholder="Prix d'achat (FCFA)" value={fields.purchasePrice} onChangeText={v => setFields({ ...fields, purchasePrice: v })} keyboardType="number-pad" />
+        <Text style={styles.label}>Frais supplémentaires (FCFA)</Text>
         <TextInput style={styles.input} placeholder="Frais supplémentaires (FCFA)" value={fields.additionalCost} onChangeText={v => setFields({ ...fields, additionalCost: v })} keyboardType="number-pad" />
+        <Text style={styles.label}>Bâtiment</Text>
         <TextInput style={styles.input} placeholder="Bâtiment" value={fields.building} onChangeText={v => setFields({ ...fields, building: v })} />
+        <Text style={styles.label}>Observations</Text>
         <TextInput style={[styles.input, styles.observations]} placeholder="Observations" value={fields.observations} onChangeText={v => setFields({ ...fields, observations: v })} multiline />
         <Text style={styles.help}>Effectif vivant initial = quantité reçue - morts à réception.</Text>
         <TouchableOpacity style={styles.button} onPress={createFlock}><Text style={styles.buttonText}>Créer la bande</Text></TouchableOpacity>

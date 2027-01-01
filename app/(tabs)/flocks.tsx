@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Platform } from 'react-native';
 import { db, initializeDatabase } from '@/src/db/database';
 import { AppHeader } from '@/src/ui/AppHeader';
 import { colors, spacing } from '@/src/ui/theme';
@@ -19,10 +20,22 @@ type FlockFields = {
   observations: string;
 };
 
+function toIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function generateReference(): string {
+  return `BANDE-${Date.now().toString(36).toUpperCase()}`;
+}
+
 export default function FlocksScreen() {
   const [flocks, setFlocks] = useState<Flock[]>([]);
-  const [reference, setReference] = useState('');
   const [name, setName] = useState('');
+  const [showOrderedDate, setShowOrderedDate] = useState(false);
+  const [showReceivedDate, setShowReceivedDate] = useState(false);
   const [fields, setFields] = useState<FlockFields>({
     breed: '', supplier: '', orderedDate: new Date().toISOString().slice(0, 10),
     receivedDate: new Date().toISOString().slice(0, 10), orderedQuantity: '', receivedQuantity: '',
@@ -36,24 +49,39 @@ export default function FlocksScreen() {
   useEffect(() => { load().catch(console.error); }, []);
 
   async function createFlock() {
-    const normalizedReference = reference.trim();
-    const initialLiving = Number(fields.receivedQuantity) - Number(fields.deathsOnReceipt);
-    if (!normalizedReference || !name.trim() || !fields.orderedDate || !fields.receivedDate
-      || !Number.isInteger(Number(fields.orderedQuantity)) || Number(fields.orderedQuantity) < 1
-      || !Number.isInteger(Number(fields.receivedQuantity)) || Number(fields.receivedQuantity) < 0
-      || initialLiving < 0) {
-      Alert.alert('Informations requises', 'Complétez les dates, les quantités et vérifiez que les morts à réception ne dépassent pas les poussins reçus.');
+    const orderedQuantity = Number(fields.orderedQuantity);
+    const receivedQuantity = Number(fields.receivedQuantity);
+    const deathsOnReceipt = Number(fields.deathsOnReceipt);
+    const purchasePrice = Number(fields.purchasePrice);
+    const additionalCost = Number(fields.additionalCost);
+    const initialLiving = receivedQuantity - deathsOnReceipt;
+
+    if (!name.trim()) {
+      Alert.alert('Nom requis', 'Renseignez le nom de la bande.');
+      return;
+    }
+    if (!fields.orderedDate || !fields.receivedDate) {
+      Alert.alert('Dates requises', 'Choisissez la date de commande et la date de réception.');
+      return;
+    }
+    if (!Number.isInteger(orderedQuantity) || orderedQuantity < 1) {
+      Alert.alert('Quantité commandée invalide', 'La quantité commandée doit être un nombre entier supérieur à zéro.');
+      return;
+    }
+    if (!Number.isInteger(receivedQuantity) || receivedQuantity < 0) {
+      Alert.alert('Quantité reçue invalide', 'La quantité reçue doit être un nombre entier positif ou nul.');
+      return;
+    }
+    if (!Number.isInteger(deathsOnReceipt) || deathsOnReceipt < 0 || deathsOnReceipt > receivedQuantity) {
+      Alert.alert('Morts à réception invalides', 'Les morts à réception doivent être compris entre zéro et la quantité reçue.');
+      return;
+    }
+    if (!Number.isInteger(purchasePrice) || purchasePrice < 0 || !Number.isInteger(additionalCost) || additionalCost < 0) {
+      Alert.alert('Montants invalides', 'Les prix et frais doivent être des montants positifs ou nuls.');
       return;
     }
 
-    const existing = await db.getFirstAsync<{ id: number }>(
-      'SELECT id FROM flocks WHERE reference = ? LIMIT 1',
-      [normalizedReference]
-    );
-    if (existing) {
-      Alert.alert('Référence déjà utilisée', `La référence ${normalizedReference} existe déjà. Choisissez une autre référence.`);
-      return;
-    }
+    const normalizedReference = generateReference();
 
     try {
       await db.runAsync(
@@ -73,7 +101,7 @@ export default function FlocksScreen() {
     }
 
     try {
-      setReference(''); setName('');
+      setName('');
       setFields(current => ({ ...current, breed: '', supplier: '', orderedQuantity: '', receivedQuantity: '',
         deathsOnReceipt: '0', purchasePrice: '0', additionalCost: '0', building: '', observations: '' }));
       await load();
@@ -88,18 +116,42 @@ export default function FlocksScreen() {
       <AppHeader title="Bandes" subtitle="Créer et consulter les bandes" />
       <View style={styles.form}>
         <Text style={styles.section}>Nouvelle bande</Text>
-        <Text style={styles.label}>Référence unique *</Text>
-        <TextInput style={styles.input} placeholder="Référence unique" value={reference} onChangeText={setReference} />
         <Text style={styles.label}>Nom de la bande *</Text>
         <TextInput style={styles.input} placeholder="Nom de la bande" value={name} onChangeText={setName} />
         <Text style={styles.label}>Race</Text>
         <TextInput style={styles.input} placeholder="Race" value={fields.breed} onChangeText={v => setFields({ ...fields, breed: v })} />
         <Text style={styles.label}>Fournisseur</Text>
         <TextInput style={styles.input} placeholder="Fournisseur" value={fields.supplier} onChangeText={v => setFields({ ...fields, supplier: v })} />
-        <Text style={styles.label}>Date de commande (AAAA-MM-JJ)</Text>
-        <TextInput style={styles.input} value={fields.orderedDate} onChangeText={v => setFields({ ...fields, orderedDate: v })} />
-        <Text style={styles.label}>Date de réception (AAAA-MM-JJ) *</Text>
-        <TextInput style={styles.input} value={fields.receivedDate} onChangeText={v => setFields({ ...fields, receivedDate: v })} />
+        <Text style={styles.label}>Date de commande *</Text>
+        <TouchableOpacity style={styles.input} onPress={() => setShowOrderedDate(true)}>
+          <Text style={styles.dateText}>{fields.orderedDate}</Text>
+        </TouchableOpacity>
+        {showOrderedDate && (
+          <DateTimePicker
+            value={new Date(`${fields.orderedDate}T12:00:00`)}
+            mode="date"
+            display={Platform.OS === 'android' ? 'calendar' : 'inline'}
+            onChange={(_: DateTimePickerEvent, date?: Date) => {
+              setShowOrderedDate(false);
+              if (date) setFields(current => ({ ...current, orderedDate: toIsoDate(date) }));
+            }}
+          />
+        )}
+        <Text style={styles.label}>Date de réception *</Text>
+        <TouchableOpacity style={styles.input} onPress={() => setShowReceivedDate(true)}>
+          <Text style={styles.dateText}>{fields.receivedDate}</Text>
+        </TouchableOpacity>
+        {showReceivedDate && (
+          <DateTimePicker
+            value={new Date(`${fields.receivedDate}T12:00:00`)}
+            mode="date"
+            display={Platform.OS === 'android' ? 'calendar' : 'inline'}
+            onChange={(_: DateTimePickerEvent, date?: Date) => {
+              setShowReceivedDate(false);
+              if (date) setFields(current => ({ ...current, receivedDate: toIsoDate(date) }));
+            }}
+          />
+        )}
         <Text style={styles.label}>Quantité commandée *</Text>
         <TextInput style={styles.input} placeholder="Quantité commandée" value={fields.orderedQuantity} onChangeText={v => setFields({ ...fields, orderedQuantity: v })} keyboardType="number-pad" />
         <Text style={styles.label}>Quantité reçue *</Text>
@@ -133,6 +185,7 @@ const styles = StyleSheet.create({
   form: { margin: spacing.lg, padding: spacing.lg, backgroundColor: colors.white, borderRadius: 14 },
   section: { color: colors.text, fontSize: 18, fontWeight: '700', marginBottom: spacing.md },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: spacing.md, marginBottom: spacing.md, color: colors.text },
+  dateText: { color: colors.text, fontSize: 16 },
   label: { color: colors.secondary, marginBottom: spacing.xs, fontSize: 13 },
   observations: { minHeight: 90, textAlignVertical: 'top' },
   help: { color: colors.secondary, fontSize: 13, marginBottom: spacing.md },

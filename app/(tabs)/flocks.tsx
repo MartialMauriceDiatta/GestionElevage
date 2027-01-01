@@ -36,31 +36,50 @@ export default function FlocksScreen() {
   useEffect(() => { load().catch(console.error); }, []);
 
   async function createFlock() {
+    const normalizedReference = reference.trim();
     const initialLiving = Number(fields.receivedQuantity) - Number(fields.deathsOnReceipt);
-    if (!reference.trim() || !name.trim() || !fields.orderedDate || !fields.receivedDate
+    if (!normalizedReference || !name.trim() || !fields.orderedDate || !fields.receivedDate
       || !Number.isInteger(Number(fields.orderedQuantity)) || Number(fields.orderedQuantity) < 1
       || !Number.isInteger(Number(fields.receivedQuantity)) || Number(fields.receivedQuantity) < 0
       || initialLiving < 0) {
       Alert.alert('Informations requises', 'Complétez les dates, les quantités et vérifiez que les morts à réception ne dépassent pas les poussins reçus.');
       return;
     }
+
+    const existing = await db.getFirstAsync<{ id: number }>(
+      'SELECT id FROM flocks WHERE reference = ? LIMIT 1',
+      [normalizedReference]
+    );
+    if (existing) {
+      Alert.alert('Référence déjà utilisée', `La référence ${normalizedReference} existe déjà. Choisissez une autre référence.`);
+      return;
+    }
+
     try {
       await db.runAsync(
         `INSERT INTO flocks(reference,name,breed,supplier,ordered_date,received_date,ordered_quantity,
           received_quantity,deaths_on_receipt,initial_living,purchase_price_xof,additional_cost_xof,
           building,observations,status)
          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [reference.trim(), name.trim(), fields.breed.trim(), fields.supplier.trim(), fields.orderedDate,
+        [normalizedReference, name.trim(), fields.breed.trim(), fields.supplier.trim(), fields.orderedDate,
           fields.receivedDate, Number(fields.orderedQuantity), Number(fields.receivedQuantity),
           Number(fields.deathsOnReceipt), initialLiving, Number(fields.purchasePrice),
           Number(fields.additionalCost), fields.building.trim(), fields.observations.trim(), 'active']
       );
+    } catch (error) {
+      console.error('Création de bande impossible', error);
+      Alert.alert('Erreur de création', error instanceof Error ? error.message : 'Impossible d’enregistrer la bande.');
+      return;
+    }
+
+    try {
       setReference(''); setName('');
       setFields(current => ({ ...current, breed: '', supplier: '', orderedQuantity: '', receivedQuantity: '',
         deathsOnReceipt: '0', purchasePrice: '0', additionalCost: '0', building: '', observations: '' }));
       await load();
-    } catch {
-      Alert.alert('Erreur', 'Cette référence est peut-être déjà utilisée.');
+    } catch (error) {
+      console.error('Rechargement des bandes impossible', error);
+      Alert.alert('Bande créée', 'La bande a été enregistrée, mais la liste locale doit être relancée.');
     }
   }
 

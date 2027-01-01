@@ -7,12 +7,19 @@
     "icon": "./assets/images/icon.png",
     "scheme": "gestion-poulailler",
     "userInterfaceStyle": "automatic",
+    "androidStatusBar": {
+      "hidden": false,
+      "barStyle": "dark-content",
+      "backgroundColor": "#F6F8F6",
+      "translucent": false
+    },
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "package": "sn.gestionpoulailler.app",
       "versionCode": 1,
+      "edgeToEdgeEnabled": false,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

@@ -53,7 +53,9 @@ function RootLayoutNav() {
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="operation/[section]" options={{ headerShown: false }} />
+          <Stack.Screen name="more/[section]" options={{ headerShown: false }} />
+          <Stack.Screen name="+not-found" options={{ title: 'Page introuvable' }} />
         </Stack>
       </ThemeProvider>
     </SafeAreaProvider>

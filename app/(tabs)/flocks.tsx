@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Platform } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Platform } from 'react-native';
 import { db, initializeDatabase } from '@/src/db/database';
 import { AppHeader } from '@/src/ui/AppHeader';
 import { colors, spacing } from '@/src/ui/theme';
@@ -33,6 +33,10 @@ function generateReference(): string {
 
 export default function FlocksScreen() {
   const [flocks, setFlocks] = useState<Flock[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingError, setLoadingError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [name, setName] = useState('');
   const [showOrderedDate, setShowOrderedDate] = useState(false);
   const [showReceivedDate, setShowReceivedDate] = useState(false);
@@ -43,17 +47,22 @@ export default function FlocksScreen() {
   });
 
   async function load() {
+    setLoading(true);
+    setLoadingError(null);
     try {
       await initializeDatabase();
       setFlocks(await db.getAllAsync<Flock>('SELECT id, reference, name, initial_living, status FROM flocks ORDER BY id DESC'));
     } catch (error) {
       console.error('Chargement des bandes impossible', error);
-      Alert.alert('Base de données indisponible', error instanceof Error ? error.message : 'Impossible d’ouvrir les données locales.');
+      setLoadingError(error instanceof Error ? error.message : 'Impossible d’ouvrir les données locales.');
+    } finally {
+      setLoading(false);
     }
   }
   useEffect(() => { load().catch(console.error); }, []);
 
   async function createFlock() {
+    if (savingRef.current) return;
     const orderedQuantity = Number(fields.orderedQuantity);
     const receivedQuantity = Number(fields.receivedQuantity);
     const deathsOnReceipt = Number(fields.deathsOnReceipt);
@@ -87,6 +96,8 @@ export default function FlocksScreen() {
     }
 
     const normalizedReference = generateReference();
+    savingRef.current = true;
+    setSaving(true);
 
     try {
       await db.runAsync(
@@ -102,9 +113,13 @@ export default function FlocksScreen() {
     } catch (error) {
       console.error('Création de bande impossible', error);
       Alert.alert('Erreur de création', error instanceof Error ? error.message : 'Impossible d’enregistrer la bande.');
+      savingRef.current = false;
+      setSaving(false);
       return;
     }
 
+    savingRef.current = false;
+    setSaving(false);
     try {
       setName('');
       setFields(current => ({ ...current, breed: '', supplier: '', orderedQuantity: '', receivedQuantity: '',
@@ -117,18 +132,18 @@ export default function FlocksScreen() {
   }
 
   return (
-    <ScrollView style={styles.page}>
+    <ScrollView style={styles.page} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       <AppHeader title="Bandes" subtitle="Créer et consulter les bandes" />
       <View style={styles.form}>
         <Text style={styles.section}>Nouvelle bande</Text>
         <Text style={styles.label}>Nom de la bande *</Text>
-        <TextInput style={styles.input} placeholder="Nom de la bande" value={name} onChangeText={setName} />
+        <TextInput style={styles.input} placeholder="Nom de la bande" value={name} onChangeText={setName} accessibilityLabel="Nom de la bande" returnKeyType="next" />
         <Text style={styles.label}>Race</Text>
         <TextInput style={styles.input} placeholder="Race" value={fields.breed} onChangeText={v => setFields({ ...fields, breed: v })} />
         <Text style={styles.label}>Fournisseur</Text>
         <TextInput style={styles.input} placeholder="Fournisseur" value={fields.supplier} onChangeText={v => setFields({ ...fields, supplier: v })} />
         <Text style={styles.label}>Date de commande *</Text>
-        <TouchableOpacity style={styles.input} onPress={() => setShowOrderedDate(true)}>
+        <TouchableOpacity style={styles.input} onPress={() => setShowOrderedDate(true)} accessibilityRole="button" accessibilityLabel={`Date de commande, ${fields.orderedDate}`}>
           <Text style={styles.dateText}>{fields.orderedDate}</Text>
         </TouchableOpacity>
         {showOrderedDate && (
@@ -143,7 +158,7 @@ export default function FlocksScreen() {
           />
         )}
         <Text style={styles.label}>Date de réception *</Text>
-        <TouchableOpacity style={styles.input} onPress={() => setShowReceivedDate(true)}>
+        <TouchableOpacity style={styles.input} onPress={() => setShowReceivedDate(true)} accessibilityRole="button" accessibilityLabel={`Date de réception, ${fields.receivedDate}`}>
           <Text style={styles.dateText}>{fields.receivedDate}</Text>
         </TouchableOpacity>
         {showReceivedDate && (
@@ -172,21 +187,32 @@ export default function FlocksScreen() {
         <Text style={styles.label}>Observations</Text>
         <TextInput style={[styles.input, styles.observations]} placeholder="Observations" value={fields.observations} onChangeText={v => setFields({ ...fields, observations: v })} multiline />
         <Text style={styles.help}>Effectif vivant initial = quantité reçue - morts à réception.</Text>
-        <TouchableOpacity style={styles.button} onPress={createFlock}><Text style={styles.buttonText}>Créer la bande</Text></TouchableOpacity>
+        <TouchableOpacity style={[styles.button, saving && styles.buttonDisabled]} onPress={createFlock} disabled={saving} accessibilityRole="button" accessibilityState={{ disabled: saving, busy: saving }}>
+          <Text style={styles.buttonText}>{saving ? 'Création en cours…' : 'Créer la bande'}</Text>
+        </TouchableOpacity>
       </View>
-      {flocks.map(flock => (
+      {loading && <View style={styles.state} accessibilityRole="progressbar"><ActivityIndicator color={colors.primary} /><Text style={styles.stateText}>Chargement des bandes…</Text></View>}
+      {loadingError && !loading && (
+        <View style={styles.state} accessibilityRole="alert">
+          <Text style={styles.errorTitle}>Chargement impossible</Text>
+          <Text style={styles.stateText}>{loadingError}</Text>
+          <TouchableOpacity style={styles.retry} onPress={load} accessibilityRole="button"><Text style={styles.retryText}>Réessayer</Text></TouchableOpacity>
+        </View>
+      )}
+      {!loading && !loadingError && flocks.map(flock => (
         <View key={flock.id} style={styles.card}>
           <View><Text style={styles.cardTitle}>{flock.name}</Text><Text style={styles.muted}>{flock.reference}</Text></View>
           <Text style={styles.count}>{flock.initial_living} sujets</Text>
         </View>
       ))}
-      {flocks.length === 0 && <Text style={styles.empty}>Aucune bande enregistrée.</Text>}
+      {!loading && !loadingError && flocks.length === 0 && <Text style={styles.empty}>Aucune bande enregistrée.</Text>}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
+  content: { paddingBottom: spacing.xxl },
   form: { margin: spacing.lg, padding: spacing.lg, backgroundColor: colors.white, borderRadius: 14 },
   section: { color: colors.text, fontSize: 18, fontWeight: '700', marginBottom: spacing.md },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: spacing.md, marginBottom: spacing.md, color: colors.text },
@@ -195,7 +221,13 @@ const styles = StyleSheet.create({
   observations: { minHeight: 90, textAlignVertical: 'top' },
   help: { color: colors.secondary, fontSize: 13, marginBottom: spacing.md },
   button: { backgroundColor: colors.primary, borderRadius: 10, padding: spacing.lg, alignItems: 'center' },
+  buttonDisabled: { opacity: 0.65 },
   buttonText: { color: colors.white, fontWeight: '700' },
+  state: { margin: spacing.lg, padding: spacing.xl, backgroundColor: colors.white, borderRadius: 14, alignItems: 'center' },
+  stateText: { color: colors.secondary, textAlign: 'center', marginTop: spacing.sm },
+  errorTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  retry: { marginTop: spacing.md, backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
+  retryText: { color: colors.white, fontWeight: '700' },
   card: { marginHorizontal: spacing.lg, marginBottom: spacing.md, padding: spacing.lg, backgroundColor: colors.white, borderRadius: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { color: colors.text, fontWeight: '700', fontSize: 16 },
   muted: { color: colors.secondary, marginTop: 3 },

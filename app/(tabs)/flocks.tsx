@@ -43,8 +43,13 @@ export default function FlocksScreen() {
   });
 
   async function load() {
-    await initializeDatabase();
-    setFlocks(await db.getAllAsync<Flock>('SELECT id, reference, name, initial_living, status FROM flocks ORDER BY id DESC'));
+    try {
+      await initializeDatabase();
+      setFlocks(await db.getAllAsync<Flock>('SELECT id, reference, name, initial_living, status FROM flocks ORDER BY id DESC'));
+    } catch (error) {
+      console.error('Chargement des bandes impossible', error);
+      Alert.alert('Base de données indisponible', error instanceof Error ? error.message : 'Impossible d’ouvrir les données locales.');
+    }
   }
   useEffect(() => { load().catch(console.error); }, []);
 

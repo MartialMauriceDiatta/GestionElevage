@@ -11,7 +11,7 @@ export async function initializeDatabase(): Promise<void> {
     );
     CREATE TABLE IF NOT EXISTS flocks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      reference TEXT NOT UNIQUE NOT NULL,
+      reference TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
       breed TEXT NOT NULL DEFAULT '',
       supplier TEXT NOT NULL DEFAULT '',
@@ -92,6 +92,9 @@ export async function initializeDatabase(): Promise<void> {
   `);
 
   const flockColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(flocks)');
+  if (flockColumns.length === 0) {
+    throw new Error('Impossible de créer la table des bandes.');
+  }
   const names = new Set(flockColumns.map(column => column.name));
   const additions: Array<[string, string]> = [
     ['breed', "TEXT NOT NULL DEFAULT ''"],
